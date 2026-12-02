@@ -25,7 +25,7 @@ export default async function HomePage() {
       {/* HERO */}
       <section className="relative overflow-hidden">
         <div className="container-page grid items-center gap-10 pt-6 pb-16 sm:pt-10 lg:grid-cols-12 lg:gap-8 lg:pb-24">
-          <div className="lg:col-span-6 animate-fade-in">
+          <div className="lg:col-span-6 motion-safe:animate-fade-in">
             <p className="eyebrow">Hakuu Bakery · Artisan Bakery</p>
             <h1 className="mt-5 text-[2.6rem] leading-[1.05] text-maroon sm:text-6xl lg:text-[4.2rem]">
               {headline.length > 1 ? (
@@ -39,8 +39,8 @@ export default async function HomePage() {
             </h1>
             <p className="mt-6 max-w-lg text-base leading-relaxed text-muted sm:text-lg">{s.heroDescription}</p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <Link href="/menu" className={buttonClass("primary", "lg")}>
-                Pesan Sekarang <ArrowRight className="h-4.5 w-4.5" />
+              <Link href="/menu" className={`group ${buttonClass("primary", "lg")}`}>
+                Pesan Sekarang <ArrowRight className="h-4.5 w-4.5 motion-safe:transition-transform motion-safe:group-hover:translate-x-1 motion-safe:group-focus-visible:translate-x-1" />
               </Link>
               <Link href="/lacak" className={buttonClass("outline", "lg")}>
                 Lacak Pesanan
@@ -61,7 +61,7 @@ export default async function HomePage() {
           </div>
 
           <div className="relative mx-auto w-full max-w-md lg:col-span-6 lg:max-w-none">
-            <div className="relative mx-auto aspect-[4/5] w-[86%] max-w-[440px]">
+            <div className="motion-safe:animate-fade-in motion-safe:[animation-delay:90ms] relative mx-auto aspect-[4/5] w-[86%] max-w-[440px]">
               <div className="arch absolute inset-0 translate-x-4 translate-y-4 border border-caramel/60" />
               <div className="arch relative h-full overflow-hidden bg-maroon shadow-lift">
                 {s.heroImageUrl ? (
@@ -77,7 +77,7 @@ export default async function HomePage() {
                 )}
               </div>
             </div>
-            <div className="absolute bottom-6 left-0 hidden max-w-[220px] rounded-2xl border border-line bg-white/95 p-4 shadow-lift backdrop-blur sm:block lg:-left-2">
+            <div className="motion-safe:animate-fade-in motion-safe:[animation-delay:210ms] absolute bottom-6 left-0 hidden max-w-[220px] rounded-2xl border border-line bg-white/95 p-4 shadow-lift backdrop-blur sm:block lg:-left-2">
               <div className="flex items-center gap-2 text-maroon">
                 <Sparkles className="h-4 w-4 text-caramel-dark" />
                 <p className="text-sm font-bold">Paket Hemat</p>
