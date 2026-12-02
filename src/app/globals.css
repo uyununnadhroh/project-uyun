@@ -61,3 +61,35 @@
   .no-print { display: none !important; }
   body { background: white; }
 }
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  body:has(.landing-page) header > nav {
+    animation: landing-nav 650ms ease-out backwards;
+  }
+  .landing-intro > * {
+    animation: landing-rise 850ms cubic-bezier(.18,.8,.22,1) backwards;
+  }
+  .landing-intro > h1 { animation-delay: 100ms; }
+  .landing-intro > h1 + p { animation-delay: 190ms; }
+  .landing-intro > div { animation-delay: 270ms; }
+  .landing-intro > ul { animation-delay: 340ms; }
+  .landing-portrait {
+    animation: landing-portrait 1050ms cubic-bezier(.18,.8,.22,1) 100ms backwards;
+  }
+  .landing-offer {
+    animation: landing-rise 800ms cubic-bezier(.18,.8,.22,1) 440ms backwards;
+  }
+}
+
+@keyframes landing-nav {
+  from { opacity: .2; transform: translateY(-26px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes landing-rise {
+  from { opacity: 0; transform: translateY(34px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes landing-portrait {
+  from { opacity: .15; transform: translateX(36px) scale(.92) rotate(2deg); }
+  to { opacity: 1; transform: none; }
+}

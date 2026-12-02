@@ -1,3 +1,4 @@
+import { LandingMotion } from "@/components/shop/landing-motion";
 import Link from "next/link";
 import { ArrowRight, Bike, Store, Wallet, Sparkles, ShoppingBag, CalendarDays, PackageCheck } from "lucide-react";
 import { prisma } from "@/lib/db";
@@ -21,11 +22,11 @@ export default async function HomePage() {
   const headline = s.heroHeadline.split(",");
 
   return (
-    <>
+    <LandingMotion>
       {/* HERO */}
       <section className="relative overflow-hidden">
         <div className="container-page grid items-center gap-10 pt-6 pb-16 sm:pt-10 lg:grid-cols-12 lg:gap-8 lg:pb-24">
-          <div className="lg:col-span-6 motion-safe:animate-fade-in">
+          <div className="landing-intro lg:col-span-6">
             <p className="eyebrow">Hakuu Bakery · Artisan Bakery</p>
             <h1 className="mt-5 text-[2.6rem] leading-[1.05] text-maroon sm:text-6xl lg:text-[4.2rem]">
               {headline.length > 1 ? (
@@ -61,7 +62,7 @@ export default async function HomePage() {
           </div>
 
           <div className="relative mx-auto w-full max-w-md lg:col-span-6 lg:max-w-none">
-            <div className="motion-safe:animate-fade-in motion-safe:[animation-delay:90ms] relative mx-auto aspect-[4/5] w-[86%] max-w-[440px]">
+            <div className="landing-portrait relative mx-auto aspect-[4/5] w-[86%] max-w-[440px]">
               <div className="arch absolute inset-0 translate-x-4 translate-y-4 border border-caramel/60" />
               <div className="arch relative h-full overflow-hidden bg-maroon shadow-lift">
                 {s.heroImageUrl ? (
@@ -77,7 +78,7 @@ export default async function HomePage() {
                 )}
               </div>
             </div>
-            <div className="motion-safe:animate-fade-in motion-safe:[animation-delay:210ms] absolute bottom-6 left-0 hidden max-w-[220px] rounded-2xl border border-line bg-white/95 p-4 shadow-lift backdrop-blur sm:block lg:-left-2">
+            <div className="landing-offer absolute bottom-6 left-0 hidden max-w-[220px] rounded-2xl border border-line bg-white/95 p-4 shadow-lift backdrop-blur sm:block lg:-left-2">
               <div className="flex items-center gap-2 text-maroon">
                 <Sparkles className="h-4 w-4 text-caramel-dark" />
                 <p className="text-sm font-bold">Paket Hemat</p>
@@ -90,7 +91,7 @@ export default async function HomePage() {
 
       {/* BEST SELLER */}
       <section className="container-page py-14">
-        <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="landing-reveal flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="eyebrow">Favorit Pelanggan</p>
             <h2 className="mt-3 text-3xl text-maroon sm:text-4xl">Best Seller</h2>
@@ -100,24 +101,24 @@ export default async function HomePage() {
           </Link>
         </div>
         {best.length ? (
-          <div className="mt-8 grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-4">
+          <div className="landing-sequence mt-8 grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-4">
             {best.map((p, i) => (
               <ProductCard key={p.id} p={p} priority={i < 2} />
             ))}
           </div>
         ) : (
-          <EmptyState className="mt-8" icon={<ShoppingBag className="h-6 w-6" />} title="Menu segera hadir" description="Produk Hakuu Bakery sedang disiapkan. Nantikan ya!" />
+          <EmptyState className="landing-reveal mt-8" icon={<ShoppingBag className="h-6 w-6" />} title="Menu segera hadir" description="Produk Hakuu Bakery sedang disiapkan. Nantikan ya!" />
         )}
       </section>
 
       {/* CATEGORIES */}
       {categories.length > 0 && (
         <section className="container-page py-14">
-          <div className="text-center">
+          <div className="landing-reveal text-center">
             <p className="eyebrow">Kategori</p>
             <h2 className="mt-3 text-3xl text-maroon sm:text-4xl">Temukan yang kamu suka</h2>
           </div>
-          <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="landing-sequence mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {categories.map((c, i) => (
               <Link
                 key={c.id}
@@ -142,11 +143,11 @@ export default async function HomePage() {
       <section className="py-14">
         <div className="container-page">
           <div className="rounded-[2rem] border border-line bg-white px-6 py-12 sm:px-12">
-            <div className="text-center">
+            <div className="landing-reveal text-center">
               <p className="eyebrow">Cara Pesan</p>
               <h2 className="mt-3 text-3xl text-maroon sm:text-4xl">Mudah, tanpa perlu daftar akun</h2>
             </div>
-            <ol className="mt-10 grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
+            <ol className="landing-sequence mt-10 grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
               {[
                 { icon: ShoppingBag, t: "Pilih menu", d: "Tambahkan roti atau racik Paket Hemat dengan varian pilihanmu." },
                 { icon: CalendarDays, t: "Atur jadwal", d: "Pilih pick up atau delivery, lalu tentukan tanggal & waktu." },
@@ -169,7 +170,7 @@ export default async function HomePage() {
 
       {/* ABOUT */}
       <section id="tentang" className="container-page scroll-mt-24 py-14">
-        <div className="grid items-center gap-12 lg:grid-cols-2">
+        <div className="landing-sequence grid items-center gap-12 lg:grid-cols-2">
           <div className="relative mx-auto w-full max-w-sm">
             <div className="arch overflow-hidden bg-cream-200 shadow-lift">
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -206,7 +207,7 @@ export default async function HomePage() {
 
       {/* CTA */}
       <section className="container-page pt-10">
-        <div className="relative overflow-hidden rounded-[2rem] bg-cream-200 px-6 py-12 text-center sm:px-12">
+        <div className="landing-reveal relative overflow-hidden rounded-[2rem] bg-cream-200 px-6 py-12 text-center sm:px-12">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/brand/mark-maroon.png" alt="" className="pointer-events-none absolute -left-10 -top-10 w-44 opacity-[0.06]" />
           <h2 className="text-3xl text-maroon sm:text-4xl">Siap memesan roti hari ini?</h2>
@@ -221,6 +222,6 @@ export default async function HomePage() {
           </div>
         </div>
       </section>
-    </>
+    </LandingMotion>
   );
 }
