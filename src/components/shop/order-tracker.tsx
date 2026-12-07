@@ -4,8 +4,9 @@ import Link from "next/link";
 import { Check, Copy, Clock, Upload, ImageIcon, X, PartyPopper, AlertTriangle, MapPin, CalendarDays, Store, Bike, RefreshCw, Hourglass, CircleCheck } from "lucide-react";
 import { toast } from "sonner";
 import type { CustomerOrder } from "@/lib/order-view";
+import { transferDue } from "@/lib/installments";
 import type { OrderStatus } from "@prisma/client";
-import { ORDER_STATUS_TONE, PAYMENT_METHOD_LABEL, PAYMENT_STATUS_LABEL, PAYMENT_STATUS_TONE, FULFILLMENT_LABEL, orderStatusLabel, ALLOWED_PROOF_TYPES, MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from "@/lib/constants";
+import { ORDER_STATUS_TONE, PAYMENT_METHOD_LABEL, PAYMENT_STATUS_LABEL, PAYMENT_STATUS_TONE, FULFILLMENT_LABEL, orderStatusLabel, trackingStage, ALLOWED_PROOF_TYPES, MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from "@/lib/constants";
 import { cn, displayPhone, formatDateOnly, formatDateTime, formatRupiah } from "@/lib/utils";
 import { orderSummaryText, waLink } from "@/lib/whatsapp";
 import { Badge } from "@/components/ui/badge";
@@ -39,13 +40,11 @@ function Countdown({ to }: { to: string }) {
 }
 
 function steps(o: CustomerOrder): OrderStatus[] {
-  const s: OrderStatus[] = [];
-  if (o.payment.method === "CASH") s.push("PENDING_CONFIRMATION");
-  else s.push("AWAITING_PAYMENT", "AWAITING_VERIFICATION", "PAYMENT_CONFIRMED");
-  s.push("SCHEDULED", "IN_PRODUCTION", "PACKING", "READY");
-  if (o.fulfillmentMethod === "DELIVERY") s.push("OUT_FOR_DELIVERY");
-  s.push("COMPLETED");
-  return s;
+  return [
+    "PENDING_CONFIRMATION",
+    ...(o.payment.method === "TRANSFER" ? ["AWAITING_VERIFICATION" as const] : []),
+    "IN_PRODUCTION", o.fulfillmentMethod === "DELIVERY" ? "OUT_FOR_DELIVERY" : "READY", "COMPLETED",
+  ];
 }
 
 function ProofUploader({ orderNumber, onDone }: { orderNumber: string; onDone: () => void }) {
@@ -159,15 +158,16 @@ export function OrderTracker({ initial, isNew }: { initial: CustomerOrder; isNew
   }, [o.status, refresh]);
 
   const p = o.payment;
+  const due = transferDue(p);
   const trackUrl = typeof window !== "undefined" ? `${window.location.origin}/lacak?no=${o.orderNumber}` : undefined;
   const summaryLink = waLink(o.store.whatsappNumber, orderSummaryText({ ...o, paymentMethod: p.method }, trackUrl));
   const helpLink = waLink(o.store.whatsappNumber, `Halo Hakuu Bakery, saya butuh bantuan untuk pesanan ${o.orderNumber}.`);
-  const proofLink = waLink(o.store.whatsappNumber, `Halo Hakuu Bakery, saya sudah mengunggah bukti transfer untuk pesanan ${o.orderNumber} sebesar ${formatRupiah(p.amount)}. Mohon dicek ya, terima kasih.`);
+  const proofLink = waLink(o.store.whatsappNumber, `Halo Hakuu Bakery, saya sudah mengunggah bukti transfer untuk pesanan ${o.orderNumber} sebesar ${formatRupiah(due)}. Mohon dicek ya, terima kasih.`);
   const flow = steps(o);
-  const currentIdx = flow.indexOf(o.status);
+  const currentIdx = flow.indexOf(trackingStage(o.status, o.fulfillmentMethod));
   const cancelled = o.status === "CANCELLED";
   const lastRejected = p.status === "REJECTED" ? p.proofs.find((x) => x.reviewStatus === "REJECTED") : null;
-  const needsTransfer = p.method === "TRANSFER" && (p.status === "UNPAID" || p.status === "REJECTED") && !cancelled;
+  const needsTransfer = p.method === "TRANSFER" && (["UNPAID", "REJECTED", "PARTIAL"].includes(p.status)) && !cancelled;
 
   return (
     <div className="container-page pt-6 pb-10 sm:pt-10">
@@ -213,9 +213,12 @@ export function OrderTracker({ initial, isNew }: { initial: CustomerOrder; isNew
                 <Badge tone={PAYMENT_STATUS_TONE[p.status]}>{PAYMENT_STATUS_LABEL[p.status]}</Badge>
               </div>
 
+              {p.depositAmount !== null && (
+                <p className="mt-3 text-sm">DP {formatRupiah(p.depositAmount)} {p.depositPaidAt ? "sudah diterima" : "belum dikonfirmasi"}. Sisa pelunasan {formatRupiah(p.status === "PAID" ? 0 : p.amount - p.depositAmount)}.</p>
+              )}
               {p.status === "PAID" && (
                 <Alert tone="success" className="mt-4" title="Pembayaran telah diverifikasi — Lunas">
-                  Terima kasih! Pesananmu akan segera masuk jadwal produksi.
+                  Terima kasih! Seluruh pembayaranmu sudah diterima.
                 </Alert>
               )}
 
@@ -252,9 +255,9 @@ export function OrderTracker({ initial, isNew }: { initial: CustomerOrder; isNew
                     <div className="mt-4 flex flex-wrap items-end justify-between gap-3 border-t border-sand pt-4">
                       <div>
                         <p className="text-xs text-muted">Total yang harus ditransfer</p>
-                        <p className="text-2xl font-bold text-maroon">{formatRupiah(p.amount)}</p>
+                        <p className="text-2xl font-bold text-maroon">{formatRupiah(due)}</p>
                       </div>
-                      <Button size="sm" variant="outline" onClick={() => copy(String(p.amount), "Nominal disalin")}>
+                      <Button size="sm" variant="outline" onClick={() => copy(String(due), "Nominal disalin")}>
                         <Copy className="h-3.5 w-3.5" /> Salin nominal
                       </Button>
                     </div>
@@ -285,7 +288,7 @@ export function OrderTracker({ initial, isNew }: { initial: CustomerOrder; isNew
                   <Badge tone={PAYMENT_STATUS_TONE[p.status]}>{PAYMENT_STATUS_LABEL[p.status]}</Badge>
                 </div>
                 <p className="mt-1 text-sm text-muted">
-                  {p.status === "PAID" ? "Pembayaran sudah diterima. Terima kasih!" : `Siapkan uang ${formatRupiah(p.amount)} dan bayar saat ${o.fulfillmentMethod === "PICKUP" ? "mengambil" : "menerima"} pesanan.`}
+                  {p.status === "PAID" ? "Pembayaran sudah diterima. Terima kasih!" : `Siapkan uang ${formatRupiah(due)} dan bayar saat ${o.fulfillmentMethod === "PICKUP" ? "mengambil" : "menerima"} pesanan.`}
                 </p>
               </div>
             </section>
@@ -303,7 +306,7 @@ export function OrderTracker({ initial, isNew }: { initial: CustomerOrder; isNew
                 {flow.map((s, i) => {
                   const done = i < currentIdx || o.status === "COMPLETED";
                   const current = i === currentIdx && o.status !== "COMPLETED";
-                  const hist = [...o.histories].reverse().find((h) => h.toStatus === s);
+                  const hist = [...o.histories].reverse().find((h) => trackingStage(h.toStatus, o.fulfillmentMethod) === s);
                   return (
                     <li key={s} className="relative flex gap-4 pb-6 last:pb-0">
                       {i < flow.length - 1 && <span className={cn("absolute top-8 left-[15px] h-[calc(100%-2rem)] w-0.5", done ? "bg-maroon" : "bg-line")} />}

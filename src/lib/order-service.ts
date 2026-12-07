@@ -6,7 +6,7 @@ import { prisma } from "./db";
 import { getSettings, type StoreSettings } from "./settings";
 import {
   ACTIVE_STATUSES,
-  ADMIN_TRANSITIONS,
+  orderTransitions,
   ORDER_STATUS_LABEL,
 } from "./constants";
 import {
@@ -18,6 +18,7 @@ import {
   todayWIB,
   ymd,
 } from "./utils";
+import { validDeposit } from "./installments";
 import type { CartItemInput, CheckoutInput } from "./validation";
 
 export class OrderError extends Error {
@@ -566,6 +567,11 @@ export async function createOrder(input: CheckoutInput) {
 
           const total = priced.subtotal + deliveryFee;
 
+          const depositAmount = input.paymentPlan === "DEPOSIT" ? input.depositAmount : null;
+          if (input.paymentPlan === "DEPOSIT" && !validDeposit(depositAmount, total)) {
+            throw new OrderError("Isi DP minimal Rp1 dan lebih kecil dari total pesanan.", "depositAmount");
+          }
+
           const order = await tx.order.create({
             data: {
               orderNumber: generateOrderNumber(),
@@ -609,6 +615,7 @@ export async function createOrder(input: CheckoutInput) {
                 create: {
                   method: input.paymentMethod,
                   amount: total,
+                  depositAmount,
                   status: "UNPAID",
                   ...(bank
                     ? {
@@ -705,7 +712,7 @@ export async function changeOrderStatus(opts: {
       );
     }
 
-    const allowed = ADMIN_TRANSITIONS[order.status];
+    const allowed = orderTransitions(order.status, order.fulfillmentMethod);
 
     if (!allowed.includes(to)) {
       throw new OrderError(
@@ -743,7 +750,7 @@ export async function changeOrderStatus(opts: {
         where: { id: payment.id },
         data: {
           status:
-            payment.status === "PAID" ? "REFUNDED" : "VOID",
+            (payment.status === "PAID" || payment.depositPaidAt) ? "REFUNDED" : "VOID",
         },
       });
 
@@ -784,7 +791,7 @@ export async function changeOrderStatus(opts: {
     }
 
     const updated = await tx.order.update({
-      where: { id: order.id },
+      where: { id: order.id, status: order.status },
       data,
     });
 

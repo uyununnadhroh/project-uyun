@@ -56,7 +56,7 @@ export default async function VerificationPage({ searchParams }: { searchParams:
                 </div>
                 <ProofReview
                   compact
-                  expected={pr.payment.amount}
+                  expected={pr.expectedAmount ?? pr.payment.amount}
                   canReview={tab === "pending"}
                   proof={{
                     id: pr.id, url: `/api/files/${pr.filePath}`, createdAt: pr.createdAt.toISOString(), ocrStatus: pr.ocrStatus, ocrAmount: pr.ocrAmount, ocrDate: pr.ocrDate,

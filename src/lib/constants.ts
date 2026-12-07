@@ -1,17 +1,27 @@
 import type { OrderStatus, PaymentStatus, PaymentMethod, FulfillmentMethod, OcrStatus } from "@prisma/client";
 
 export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = {
-  PENDING_CONFIRMATION: "Menunggu Konfirmasi",
-  AWAITING_PAYMENT: "Menunggu Pembayaran",
-  AWAITING_VERIFICATION: "Menunggu Verifikasi Pembayaran",
-  PAYMENT_CONFIRMED: "Pembayaran Dikonfirmasi",
-  SCHEDULED: "Masuk Jadwal Produksi",
-  IN_PRODUCTION: "Sedang Diproduksi",
-  PACKING: "Packing",
+  PENDING_CONFIRMATION: "Pesanan diterima",
+  AWAITING_PAYMENT: "Pesanan diterima",
+  AWAITING_VERIFICATION: "Menunggu konfirmasi pembayaran",
+  PAYMENT_CONFIRMED: "Masuk produksi",
+  SCHEDULED: "Masuk produksi",
+  IN_PRODUCTION: "Masuk produksi",
+  PACKING: "Masuk produksi",
   READY: "Siap Diambil / Siap Diantar",
-  OUT_FOR_DELIVERY: "Dalam Pengiriman",
+  OUT_FOR_DELIVERY: "Diantar",
   COMPLETED: "Selesai",
   CANCELLED: "Dibatalkan",
+};
+
+export const STATUS_FILTERS: Partial<Record<OrderStatus, OrderStatus[]>> = {
+  PENDING_CONFIRMATION: ["PENDING_CONFIRMATION", "AWAITING_PAYMENT"],
+  AWAITING_VERIFICATION: ["AWAITING_VERIFICATION"],
+  IN_PRODUCTION: ["IN_PRODUCTION", "SCHEDULED", "PAYMENT_CONFIRMED", "PACKING"],
+  READY: ["READY"],
+  OUT_FOR_DELIVERY: ["OUT_FOR_DELIVERY"],
+  COMPLETED: ["COMPLETED"],
+  CANCELLED: ["CANCELLED"],
 };
 
 export function orderStatusLabel(status: OrderStatus, fulfillment?: FulfillmentMethod) {
@@ -34,6 +44,7 @@ export const ORDER_STATUS_TONE: Record<OrderStatus, string> = {
 };
 
 export const PAYMENT_STATUS_LABEL: Record<PaymentStatus, string> = {
+  PARTIAL: "DP diterima",
   UNPAID: "Belum Dibayar",
   WAITING_VERIFICATION: "Menunggu Verifikasi",
   REJECTED: "Bukti Ditolak",
@@ -43,6 +54,7 @@ export const PAYMENT_STATUS_LABEL: Record<PaymentStatus, string> = {
 };
 
 export const PAYMENT_STATUS_TONE: Record<PaymentStatus, string> = {
+  PARTIAL: "teal",
   UNPAID: "amber",
   WAITING_VERIFICATION: "blue",
   REJECTED: "red",
@@ -68,38 +80,32 @@ export const OCR_STATUS_LABEL: Record<OcrStatus, string> = {
   FAILED: "Perlu Pemeriksaan (OCR gagal)",
 };
 
-/** Urutan tahapan untuk timeline pelacakan */
-export const TRACKING_STEPS: OrderStatus[] = [
-  "PENDING_CONFIRMATION",
-  "AWAITING_PAYMENT",
-  "AWAITING_VERIFICATION",
-  "PAYMENT_CONFIRMED",
-  "SCHEDULED",
-  "IN_PRODUCTION",
-  "PACKING",
-  "READY",
-  "OUT_FOR_DELIVERY",
-  "COMPLETED",
-];
+/** Beberapa status dari pesanan lama berada pada tahap yang sama. */
+export function trackingStage(status: OrderStatus, fulfillment: FulfillmentMethod): OrderStatus {
+  switch (status) {
+    case "AWAITING_PAYMENT": return "PENDING_CONFIRMATION";
+    case "PAYMENT_CONFIRMED":
+    case "SCHEDULED":
+    case "PACKING": return "IN_PRODUCTION";
+    case "READY": return fulfillment === "DELIVERY" ? "IN_PRODUCTION" : "READY";
+    default: return status;
+  }
+}
 
-/**
- * Transisi status pesanan yang diizinkan untuk admin.
- * Status pembayaran (AWAITING_VERIFICATION / PAYMENT_CONFIRMED) diatur lewat alur verifikasi,
- * namun admin tetap dapat melanjutkan ke produksi setelah pembayaran beres.
- */
-export const ADMIN_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
-  PENDING_CONFIRMATION: ["SCHEDULED", "CANCELLED"],
-  AWAITING_PAYMENT: ["CANCELLED"],
-  AWAITING_VERIFICATION: ["CANCELLED"],
-  PAYMENT_CONFIRMED: ["SCHEDULED", "CANCELLED"],
-  SCHEDULED: ["IN_PRODUCTION", "CANCELLED"],
-  IN_PRODUCTION: ["PACKING", "CANCELLED"],
-  PACKING: ["READY", "CANCELLED"],
-  READY: ["OUT_FOR_DELIVERY", "COMPLETED", "CANCELLED"],
-  OUT_FOR_DELIVERY: ["COMPLETED", "CANCELLED"],
-  COMPLETED: [],
-  CANCELLED: [],
-};
+export function orderTransitions(status: OrderStatus, fulfillment: FulfillmentMethod): OrderStatus[] {
+  switch (status) {
+    case "PENDING_CONFIRMATION": return ["IN_PRODUCTION", "CANCELLED"];
+    case "AWAITING_PAYMENT":
+    case "AWAITING_VERIFICATION": return ["CANCELLED"];
+    case "PAYMENT_CONFIRMED":
+    case "SCHEDULED":
+    case "PACKING":
+    case "IN_PRODUCTION": return [fulfillment === "DELIVERY" ? "OUT_FOR_DELIVERY" : "READY", "CANCELLED"];
+    case "READY": return [fulfillment === "DELIVERY" ? "OUT_FOR_DELIVERY" : "COMPLETED", "CANCELLED"];
+    case "OUT_FOR_DELIVERY": return ["COMPLETED", "CANCELLED"];
+    default: return [];
+  }
+}
 
 /** Status yang menempati kapasitas produksi & stok (pesanan aktif) */
 export const ACTIVE_STATUSES: OrderStatus[] = [

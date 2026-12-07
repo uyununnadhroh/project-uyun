@@ -22,12 +22,20 @@ export const checkoutSchema = z
     scheduledDate: z.string().regex(ymdRegex, "Tanggal tidak valid"),
     scheduledTime: z.string().trim().min(1, "Pilih waktu").max(40),
     notes: z.string().trim().max(500).optional().default(""),
+    depositAmount: z.number().int().positive().max(2147483647).nullable().optional(),
+    paymentPlan: z.enum(["FULL", "DEPOSIT"]).default("FULL"),
     paymentMethod: z.enum(["CASH", "TRANSFER"]),
     bankAccountId: z.string().max(40).optional().nullable(),
   })
   .superRefine((v, ctx) => {
     if (v.fulfillmentMethod === "DELIVERY" && v.deliveryAddress.length < 10) {
       ctx.addIssue({ code: "custom", path: ["deliveryAddress"], message: "Alamat lengkap wajib diisi (min. 10 karakter) untuk delivery" });
+    }
+    if (v.paymentPlan === "DEPOSIT" && v.depositAmount == null) {
+      ctx.addIssue({ code: "custom", path: ["depositAmount"], message: "Masukkan nominal DP." });
+    }
+    if (v.paymentPlan === "DEPOSIT" && v.paymentMethod !== "TRANSFER") {
+      ctx.addIssue({ code: "custom", path: ["paymentMethod"], message: "DP dibayar melalui transfer bank." });
     }
     if (v.paymentMethod === "TRANSFER" && !v.bankAccountId) {
       ctx.addIssue({ code: "custom", path: ["bankAccountId"], message: "Pilih rekening tujuan transfer" });

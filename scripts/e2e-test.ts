@@ -429,7 +429,7 @@ async function main() {
     await admin.getByRole("dialog").getByRole("button", { name: "Ya, terima" }).click();
     await admin.getByText("Pembayaran diterima").first().waitFor();
     const o = await prisma.order.findUniqueOrThrow({ where: { orderNumber: transferOrder }, include: { payment: true } });
-    assert(o.status === "PAYMENT_CONFIRMED" && o.payment?.status === "PAID", `status ${o.status}/${o.payment?.status}`);
+    assert(o.status === "IN_PRODUCTION" && o.payment?.status === "PAID", `status ${o.status}/${o.payment?.status}`);
   });
   await test("Halaman pelacakan customer diperbarui otomatis (tanpa reload)", async () => {
     await cust.getByText("Pembayaran telah diverifikasi").waitFor({ timeout: 15000 });
@@ -437,7 +437,7 @@ async function main() {
   await test("Admin memproses sampai Selesai (riwayat status tercatat)", async () => {
     const o = await prisma.order.findUniqueOrThrow({ where: { orderNumber: transferOrder } });
     await admin.goto(`${BASE}/admin/pesanan/${o.id}`);
-    for (const [label, st] of [["Masuk Jadwal Produksi", "SCHEDULED"], ["Sedang Diproduksi", "IN_PRODUCTION"], ["Packing", "PACKING"], ["Siap Diantar", "READY"], ["Dalam Pengiriman", "OUT_FOR_DELIVERY"], ["Selesai", "COMPLETED"]]) {
+    for (const [label, st] of [["Diantar", "OUT_FOR_DELIVERY"], ["Selesai", "COMPLETED"]]) {
       await admin.getByRole("button", { name: new RegExp(`^${label}`) }).click();
       await admin.getByRole("dialog").getByRole("button", { name: "Simpan status" }).click();
       await until(async () => (await statusOf(o.id)).status === st, st);
@@ -484,11 +484,9 @@ async function main() {
       await until(async () => (await statusOf(o.id)).status === st, st);
       await admin.getByRole("dialog").waitFor({ state: "detached" });
     };
-    await step(/Konfirmasi Pesanan/, "SCHEDULED");
-    await step(/^Sedang Diproduksi/, "IN_PRODUCTION");
-    await step(/^Packing/, "PACKING");
+    await step(/^Masuk produksi/, "IN_PRODUCTION");
     await step(/^Siap Diambil/, "READY");
-    assert((await admin.getByRole("button", { name: /^Dalam Pengiriman/ }).count()) === 0, "pick up tidak boleh 'Dalam Pengiriman'");
+    assert((await admin.getByRole("button", { name: /^Diantar/ }).count()) === 0, "pick up tidak boleh 'Dalam Pengiriman'");
     await admin.getByRole("button", { name: /^Selesai/ }).click();
     await admin.getByRole("dialog").getByLabel(/tandai Lunas/).uncheck();
     await admin.getByRole("dialog").getByRole("button", { name: "Simpan status" }).click();
@@ -622,10 +620,16 @@ async function main() {
         await submit.click({ trial: true });
         if (width === 390) {
           await page.screenshot({ path: path.join(SHOTS, "m-checkout.png"), fullPage: true });
+          await page.getByRole("radio", { name: /DP \(isi nominal sendiri\)/ }).check();
+          await page.getByLabel("Nominal DP (Rp)").fill("25000");
+          await page.getByText(/Sisa pelunasan melalui transfer: Rp\s*57\.000/).waitFor();
           await page.locator("#name").fill("E2E Checkout Mobile");
           await page.locator("#phone").fill("081299990002");
           await submit.click();
           await page.waitForURL(/\/pesanan\/HKU-/);
+          const number = page.url().split("/pesanan/")[1].split("?")[0];
+          const saved = await prisma.order.findUniqueOrThrow({ where: { orderNumber: number }, include: { payment: true } });
+          assert(saved.payment?.depositAmount === 25000 && saved.total === 82000, "Nominal DP dan total harus disimpan terpisah");
         }
       } finally {
         await context.close();

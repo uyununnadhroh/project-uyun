@@ -53,12 +53,14 @@ export async function getReport(from: string, to: string, search = "") {
   const r = range(from, to);
   const completedWhere: Prisma.OrderWhereInput = { ...notArchived, status: "COMPLETED", completedAt: r, payment: { status: "PAID" } };
 
-  const [ordersCreated, cancelled, completedAgg, byMethod, receivedAgg, unpaidAgg, soldItems, dailyRevenue, dailyOrders, products] = await Promise.all([
+  const [ordersCreated, cancelled, completedAgg, byMethod, receivedAgg, depositsReceived, outstandingDeposits, unpaidAgg, soldItems, dailyRevenue, dailyOrders, products] = await Promise.all([
     prisma.order.count({ where: { ...notArchived, createdAt: r } }),
     prisma.order.count({ where: { ...notArchived, createdAt: r, status: "CANCELLED" } }),
     prisma.order.aggregate({ where: completedWhere, _sum: { total: true, deliveryFee: true }, _count: true }),
     prisma.payment.groupBy({ by: ["method"], where: { order: completedWhere }, _sum: { amount: true }, _count: true }),
-    prisma.payment.aggregate({ where: { status: "PAID", paidAt: r, order: notArchived }, _sum: { amount: true }, _count: true }),
+    prisma.payment.aggregate({ where: { status: "PAID", paidAt: r, order: notArchived }, _sum: { amount: true, depositAmount: true }, _count: true }),
+    prisma.payment.aggregate({ where: { depositPaidAt: r, order: notArchived, status: { notIn: ["REFUNDED", "VOID"] } }, _sum: { depositAmount: true }, _count: true }),
+    prisma.payment.aggregate({ where: { depositPaidAt: { not: null }, order: { ...notArchived, createdAt: r, status: { not: "CANCELLED" } }, status: { not: "PAID" } }, _sum: { depositAmount: true } }),
     prisma.order.aggregate({
       where: { ...notArchived, createdAt: r, status: { not: "CANCELLED" }, payment: { status: { not: "PAID" } } },
       _sum: { total: true },
@@ -130,9 +132,9 @@ export async function getReport(from: string, to: string, search = "") {
       deliveryFees: completedAgg._sum.deliveryFee ?? 0,
       revenueCash: method("CASH"),
       revenueTransfer: method("TRANSFER"),
-      paymentsReceived: receivedAgg._sum.amount ?? 0,
-      paymentsReceivedCount: receivedAgg._count,
-      unpaidTotal: unpaidAgg._sum.total ?? 0,
+      paymentsReceived: (receivedAgg._sum.amount ?? 0) - (receivedAgg._sum.depositAmount ?? 0) + (depositsReceived._sum.depositAmount ?? 0),
+      paymentsReceivedCount: receivedAgg._count + depositsReceived._count,
+      unpaidTotal: (unpaidAgg._sum.total ?? 0) - (outstandingDeposits._sum.depositAmount ?? 0),
       unpaidCount: unpaidAgg._count,
     },
     topProducts,

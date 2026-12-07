@@ -66,6 +66,7 @@ export default async function Invoice({ params }: { params: Promise<{ id: string
           <p className="flex justify-between"><span>Subtotal</span><span>{formatRupiah(o.subtotal)}</span></p>
           <p className="flex justify-between"><span>Ongkos kirim</span><span>{formatRupiah(o.deliveryFee)}</span></p>
           <p className="flex justify-between border-t border-maroon pt-1 text-base font-bold"><span>Total</span><span>{formatRupiah(o.total)}</span></p>
+          {o.payment?.depositAmount != null && <p className="flex justify-between text-xs"><span>DP {o.payment.depositPaidAt ? "diterima" : "ditagihkan"}: {formatRupiah(o.payment.depositAmount)}</span><span>Sisa setelah DP: {formatRupiah(o.payment.status === "PAID" ? 0 : o.total - o.payment.depositAmount)}</span></p>}
           <p className="flex justify-between text-xs"><span>Pembayaran</span><span>{PAYMENT_METHOD_LABEL[o.payment!.method]} — {PAYMENT_STATUS_LABEL[o.payment!.status]}</span></p>
         </div>
         {o.notes && <p className="mt-6 text-xs">Catatan: {o.notes}</p>}

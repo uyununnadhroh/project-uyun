@@ -1,6 +1,10 @@
 import type { NextConfig } from "next";
 
-const ocrAssets = ["./node_modules/@tesseract.js-data/*/4.0.0_best_int/*.traineddata.gz"];
+const ocrAssets = [
+  "./node_modules/@tesseract.js-data/ind/4.0.0_best_int/ind.traineddata.gz",
+  "./node_modules/tesseract.js/src/worker-script/**/*",
+  "./node_modules/tesseract.js-core/*lstm*",
+];
 
 const nextConfig: NextConfig = {
   serverExternalPackages: ["tesseract.js", "sharp", "exceljs", "jspdf", "jspdf-autotable"],

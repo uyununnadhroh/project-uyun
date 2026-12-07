@@ -17,6 +17,7 @@ export function OrderActions(props: {
   fulfillment: FulfillmentMethod;
   paymentMethod: PaymentMethod;
   paymentStatus: PaymentStatus;
+  depositReceived: boolean;
   transitions: OrderStatus[];
   archived: boolean;
 }) {
@@ -59,7 +60,7 @@ export function OrderActions(props: {
           <div className="flex flex-wrap gap-2">
             {forward.map((s) => (
               <Button key={s} variant={s === "COMPLETED" ? "success" : "primary"} onClick={() => { setTarget(s); setNote(""); setMarkPaid(true); }}>
-                {props.status === "PENDING_CONFIRMATION" && s === "SCHEDULED" ? "Konfirmasi Pesanan" : orderStatusLabel(s, props.fulfillment)} <ArrowRight className="h-4 w-4" />
+                {orderStatusLabel(s, props.fulfillment)} <ArrowRight className="h-4 w-4" />
               </Button>
             ))}
           </div>
@@ -102,6 +103,7 @@ export function OrderActions(props: {
         description={
           props.paymentStatus === "PAID"
             ? "Pesanan ini sudah LUNAS. Status pembayaran akan menjadi “Dikembalikan” — lakukan pengembalian dana secara manual kepada customer."
+            : props.depositReceived ? "DP sudah diterima. Kembalikan nominal DP kepada pelanggan dan catat pengembaliannya."
             : "Stok produk akan dikembalikan dan pesanan tidak dihitung sebagai penjualan."
         }
         tone="danger"

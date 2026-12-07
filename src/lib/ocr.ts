@@ -1,7 +1,6 @@
 import "server-only";
 import path from "path";
 import os from "os";
-import { promises as fs } from "fs";
 import { prisma } from "./db";
 import sharp from "sharp";
 import { readFile } from "./storage";
@@ -13,59 +12,32 @@ import { extractFromText } from "./ocr-parse";
  * keputusan akhir selalu dilakukan admin dengan mengecek mutasi rekening.
  */
 
-const TESSDATA = path.join(os.tmpdir(), "hakuu-tessdata");
-
-async function ensureLangData() {
-  await fs.mkdir(TESSDATA, { recursive: true });
-  for (const lang of ["ind", "eng"]) {
-    const target = path.join(TESSDATA, `${lang}.traineddata.gz`);
-    try {
-      await fs.access(target);
-    } catch {
-      const src = path.resolve(process.cwd(), "node_modules/@tesseract.js-data", lang, "4.0.0_best_int", `${lang}.traineddata.gz`);
-      await fs.copyFile(src, target);
-    }
-  }
-}
-
 export async function runOcrForProof(proofId: string) {
   const proof = await prisma.paymentProof.findUnique({ where: { id: proofId }, include: { payment: true } });
   if (!proof) return;
   try {
-    await ensureLangData();
     const { createWorker, PSM } = await import("tesseract.js");
-    const worker = await createWorker(["ind", "eng"], 1, {
-      langPath: TESSDATA,
-      cachePath: TESSDATA,
+    const worker = await createWorker("ind", 1, {
+      langPath: path.resolve(process.cwd(), "node_modules/@tesseract.js-data/ind/4.0.0_best_int"),
+      cachePath: os.tmpdir(),
       gzip: true,
     });
     try {
-      // Pra-proses: grayscale + normalisasi kontras + perbesar agar teks kecil/besar sama-sama terbaca
+      // Batasi jumlah piksel dan pertahankan orientasi tangkapan layar.
       const raw = await readFile(proof.filePath);
-      const meta = await sharp(raw).metadata();
-      const width = Math.min(2400, Math.max(1600, meta.width ?? 1600));
-      const image = await sharp(raw).resize({ width }).grayscale().normalize().sharpen().png().toBuffer();
-      const first = await worker.recognize(image);
-      let text = (first.data.text || "").trim();
-      let confidence = first.data.confidence;
-      let res = extractFromText(text, proof.payment.amount);
-      if (!res.matched) {
-        // Pass kedua: mode "sparse text" sering lebih baik untuk tangkapan layar m-banking
-        await worker.setParameters({ tessedit_pageseg_mode: PSM.SPARSE_TEXT });
-        const second = await worker.recognize(image);
-        const text2 = (second.data.text || "").trim();
-        const res2 = extractFromText(`${text}\n${text2}`, proof.payment.amount);
-        if (res2.matched || (res.amount == null && res2.amount != null)) {
-          res = { ...res2, date: res.date ?? res2.date, sender: res.sender ?? res2.sender };
-          text = `${text}\n---\n${text2}`;
-          confidence = Math.max(confidence, second.data.confidence);
-        }
-      }
+      const image = await sharp(raw).rotate().flatten({ background: "white" })
+        .resize({ width: 1500, height: 2300, fit: "inside", withoutEnlargement: true })
+        .grayscale().normalize().sharpen().png().toBuffer();
+      await worker.setParameters({ tessedit_pageseg_mode: PSM.SPARSE_TEXT });
+      const { data } = await worker.recognize(image);
+      const text = data.text.trim();
+      const confidence = data.confidence;
+      const res = extractFromText(text, proof.expectedAmount ?? proof.payment.amount);
       const readable = text.length >= 10;
       let note: string;
       if (!readable) note = "Teks pada gambar tidak terbaca. Periksa manual.";
-      else if (res.matched) note = "Nominal yang terbaca sama dengan total pesanan. Tetap cek mutasi rekening sebelum menyetujui.";
-      else if (res.amount != null) note = `Nominal terbaca (${res.amount.toLocaleString("id-ID")}) berbeda dengan total pesanan.`;
+      else if (res.matched) note = "Nominal yang terbaca sama dengan nominal yang harus dibayar. Tetap cek mutasi rekening sebelum menyetujui.";
+      else if (res.amount != null) note = `Nominal terbaca (${res.amount.toLocaleString("id-ID")}) berbeda dengan nominal yang harus dibayar.`;
       else note = "Nominal tidak ditemukan pada gambar.";
       await prisma.paymentProof.update({
         where: { id: proofId },

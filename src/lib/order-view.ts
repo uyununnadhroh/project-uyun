@@ -44,6 +44,8 @@ export async function getCustomerOrder(orderNumber: string) {
       method: p.method,
       status: p.status,
       amount: p.amount,
+      depositAmount: p.depositAmount,
+      depositPaidAt: p.depositPaidAt?.toISOString() ?? null,
       bankName: p.bankName,
       bankAccountNumber: p.bankAccountNumber,
       bankAccountHolder: p.bankAccountHolder,
