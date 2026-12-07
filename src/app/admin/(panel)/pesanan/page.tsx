@@ -9,7 +9,7 @@ import { DateRangeInputs } from "@/components/admin/date-range";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/misc";
-import { ORDER_STATUS_LABEL, ORDER_STATUS_TONE, PAYMENT_METHOD_LABEL, PAYMENT_STATUS_LABEL, PAYMENT_STATUS_TONE, FULFILLMENT_LABEL, orderStatusLabel } from "@/lib/constants";
+import { STATUS_FILTERS, ORDER_STATUS_LABEL, ORDER_STATUS_TONE, PAYMENT_METHOD_LABEL, PAYMENT_STATUS_LABEL, PAYMENT_STATUS_TONE, FULFILLMENT_LABEL, orderStatusLabel } from "@/lib/constants";
 import { displayPhone, formatDateOnly, formatDateTime, formatRupiah } from "@/lib/utils";
 
 export const metadata = { title: "Orders" };
@@ -39,7 +39,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
         placeholder="Cari no. pesanan, nama, WhatsApp, produk…"
         filters={[
           { name: "periode", label: "Semua waktu", options: [{ value: "hari", label: "Hari ini" }, { value: "minggu", label: "Minggu ini" }, { value: "bulan", label: "Bulan ini" }, { value: "custom", label: "Rentang tanggal…" }] },
-          { name: "status", label: "Semua status", options: Object.entries(ORDER_STATUS_LABEL).map(([value, label]) => ({ value, label })) },
+          { name: "status", label: "Semua status", options: Object.keys(STATUS_FILTERS).map((value) => ({ value, label: ORDER_STATUS_LABEL[value as keyof typeof ORDER_STATUS_LABEL] })) },
           { name: "statusBayar", label: "Status bayar", options: Object.entries(PAYMENT_STATUS_LABEL).map(([value, label]) => ({ value, label })) },
           { name: "bayar", label: "Metode bayar", options: [{ value: "CASH", label: "Cash" }, { value: "TRANSFER", label: "Transfer" }] },
           { name: "terima", label: "Penerimaan", options: [{ value: "PICKUP", label: "Pick Up" }, { value: "DELIVERY", label: "Delivery" }] },

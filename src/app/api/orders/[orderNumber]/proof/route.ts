@@ -7,6 +7,8 @@ import { rateLimit } from "@/lib/rate-limit";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from "@/lib/constants";
 import { fail, handleError, ok } from "@/lib/api";
 
+export const maxDuration = 60;
+
 export async function POST(req: Request, { params }: { params: Promise<{ orderNumber: string }> }) {
   try {
     const { orderNumber } = await params;

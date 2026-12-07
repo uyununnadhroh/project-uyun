@@ -9,7 +9,7 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { RevenueAreaChart, MonthlyBarChart, TopProductsBars } from "@/components/admin/charts";
 import { Badge } from "@/components/ui/badge";
 import { Alert } from "@/components/ui/misc";
-import { ORDER_STATUS_LABEL, ORDER_STATUS_TONE, orderStatusLabel } from "@/lib/constants";
+import { STATUS_FILTERS, ORDER_STATUS_LABEL, ORDER_STATUS_TONE, orderStatusLabel } from "@/lib/constants";
 import { formatDateTime, formatRupiah, todayWIB, formatDateOnly } from "@/lib/utils";
 import type { OrderStatus } from "@prisma/client";
 
@@ -34,11 +34,11 @@ export default async function Dashboard() {
     prisma.bankAccount.count({ where: { isActive: true } }),
   ]);
   const c = (k: OrderStatus) => d.statusCount[k] ?? 0;
-  const inProduction = c("SCHEDULED") + c("IN_PRODUCTION") + c("PACKING");
+  const inProduction = STATUS_FILTERS.IN_PRODUCTION!.reduce((sum, status) => sum + c(status), 0);
   const setupMissing = [!s.whatsappNumber && "nomor WhatsApp", !s.address && "alamat toko", !s.operatingHours && "jam operasional", bankCount === 0 && "rekening bank"].filter(Boolean);
 
   const actionCards = [
-    { label: "Menunggu konfirmasi", value: c("PENDING_CONFIRMATION"), icon: Hourglass, href: "/admin/pesanan?status=PENDING_CONFIRMATION" },
+    { label: "Pesanan diterima", value: c("PENDING_CONFIRMATION") + c("AWAITING_PAYMENT"), icon: Hourglass, href: "/admin/pesanan?status=PENDING_CONFIRMATION" },
     { label: "Menunggu pembayaran", value: c("AWAITING_PAYMENT"), icon: Wallet, href: "/admin/pesanan?status=AWAITING_PAYMENT" },
     { label: "Pembayaran menunggu verifikasi", value: d.waitingProofs, icon: BadgeCheck, href: "/admin/verifikasi" },
     { label: "Sedang diproduksi", value: inProduction, icon: ChefHat, href: "/admin/pesanan?status=IN_PRODUCTION" },
@@ -89,10 +89,10 @@ export default async function Dashboard() {
         <Card>
           <CardHeader title="Ringkasan status pesanan" />
           <ul className="divide-y divide-line px-5 py-2 text-sm">
-            {(Object.keys(ORDER_STATUS_LABEL) as OrderStatus[]).map((k) => (
+            {(Object.keys(STATUS_FILTERS) as OrderStatus[]).map((k) => (
               <li key={k} className="flex items-center justify-between py-2">
                 <Link href={`/admin/pesanan?status=${k}`} className="hover:text-maroon">{ORDER_STATUS_LABEL[k]}</Link>
-                <span className="font-semibold tabular-nums">{c(k)}</span>
+                <span className="font-semibold tabular-nums">{STATUS_FILTERS[k]!.reduce((sum, status) => sum + c(status), 0)}</span>
               </li>
             ))}
           </ul>

@@ -18,12 +18,12 @@ export function parseAmount(raw: string): number | null {
 export function extractFromText(text: string, expected: number) {
   const clean = text.replace(/\r/g, "");
   const amounts: number[] = [];
-  const rpRegex = /(?:rp|idr)\s*\.?\s*:?\s*([\d][\d.,\s]{2,})/gi;
+  const rpRegex = /(?:rp|idr|nominal(?: transfer)?|jumlah transfer)\s*[.:]?\s*(?:rp\.?\s*)?(\d[\d.,]*(?:[ \t]\d{3}\b)*)/gi;
   let m: RegExpExecArray | null;
   const prefixed: number[] = [];
   while ((m = rpRegex.exec(clean))) {
     const n = parseAmount(m[1].replace(/\s/g, ""));
-    if (n && n >= 1000) prefixed.push(n);
+    if (n && n > 0) prefixed.push(n);
   }
   const sepRegex = /\b\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{2})?\b/g;
   while ((m = sepRegex.exec(clean))) {

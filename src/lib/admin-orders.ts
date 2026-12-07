@@ -1,6 +1,6 @@
 import "server-only";
 import type { Prisma, OrderStatus } from "@prisma/client";
-import { ORDER_STATUS_LABEL } from "./constants";
+import { STATUS_FILTERS, ORDER_STATUS_LABEL } from "./constants";
 import { addDaysYmd, startOfDayWIB, todayWIB } from "./utils";
 import { resolvePeriod } from "./reports";
 
@@ -18,11 +18,11 @@ export function buildOrderWhere(f: OrderFilters): Prisma.OrderWhereInput {
     where.createdAt = { gte: startOfDayWIB(r.from), lt: startOfDayWIB(addDaysYmd(r.to, 1)) };
   }
   if (f.jadwal && /^\d{4}-\d{2}-\d{2}$/.test(f.jadwal)) where.scheduledDate = new Date(`${f.jadwal}T00:00:00Z`);
-  if (f.status && f.status in ORDER_STATUS_LABEL) where.status = f.status as OrderStatus;
+  if (f.status && f.status in ORDER_STATUS_LABEL) where.status = { in: STATUS_FILTERS[f.status as OrderStatus] ?? [f.status as OrderStatus] };
   if (f.terima === "PICKUP" || f.terima === "DELIVERY") where.fulfillmentMethod = f.terima;
   const pay: Prisma.PaymentWhereInput = {};
   if (f.bayar === "CASH" || f.bayar === "TRANSFER") pay.method = f.bayar;
-  if (f.statusBayar && ["UNPAID", "WAITING_VERIFICATION", "REJECTED", "PAID", "VOID", "REFUNDED"].includes(f.statusBayar)) pay.status = f.statusBayar as never;
+  if (f.statusBayar && ["PARTIAL", "UNPAID", "WAITING_VERIFICATION", "REJECTED", "PAID", "VOID", "REFUNDED"].includes(f.statusBayar)) pay.status = f.statusBayar as never;
   if (Object.keys(pay).length) where.payment = pay;
   const q = f.q?.trim();
   if (q) {

@@ -34,6 +34,7 @@ enum PaymentMethod {
 }
 
 enum PaymentStatus {
+  PARTIAL
   UNPAID
   WAITING_VERIFICATION
   REJECTED
@@ -279,6 +280,8 @@ model Payment {
   order   Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
   method  PaymentMethod
   amount  Int
+  depositAmount Int?
+  depositPaidAt DateTime?
   status  PaymentStatus @default(UNPAID)
 
   // Rekening tujuan disimpan sebagai snapshot
@@ -303,6 +306,7 @@ model Payment {
 }
 
 model PaymentProof {
+  expectedAmount Int?
   id        String   @id @default(cuid())
   paymentId String
   payment   Payment  @relation(fields: [paymentId], references: [id], onDelete: Cascade)

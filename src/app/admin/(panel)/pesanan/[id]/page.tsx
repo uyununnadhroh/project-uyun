@@ -10,7 +10,7 @@ import { Alert } from "@/components/ui/misc";
 import { OrderActions } from "@/components/admin/order-actions";
 import { ProofReview } from "@/components/admin/proof-review";
 import { WhatsAppLink } from "@/components/shop/whatsapp-button";
-import { ADMIN_TRANSITIONS, FULFILLMENT_LABEL, ORDER_STATUS_TONE, PAYMENT_METHOD_LABEL, PAYMENT_STATUS_LABEL, PAYMENT_STATUS_TONE, orderStatusLabel } from "@/lib/constants";
+import { orderTransitions, FULFILLMENT_LABEL, ORDER_STATUS_TONE, PAYMENT_METHOD_LABEL, PAYMENT_STATUS_LABEL, PAYMENT_STATUS_TONE, orderStatusLabel } from "@/lib/constants";
 import { displayPhone, formatDateOnly, formatDateTime, formatRupiah } from "@/lib/utils";
 
 export const metadata = { title: "Detail Pesanan" };
@@ -29,7 +29,7 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
   if (!o) notFound();
   const p = o.payment!;
   const statusMsg = `Halo ${o.customerName}, update pesanan Hakuu Bakery ${o.orderNumber}: ${orderStatusLabel(o.status, o.fulfillmentMethod)}.`;
-  const transitions = ADMIN_TRANSITIONS[o.status].filter((s) => !(s === "OUT_FOR_DELIVERY" && o.fulfillmentMethod === "PICKUP"));
+  const transitions = orderTransitions(o.status, o.fulfillmentMethod);
 
   return (
     <>
@@ -52,6 +52,7 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
             <div className="flex flex-wrap items-center gap-3 border-b border-line px-5 py-4">
               <Badge tone={ORDER_STATUS_TONE[o.status]} className="px-3 py-1 text-sm">{orderStatusLabel(o.status, o.fulfillmentMethod)}</Badge>
               <Badge tone={PAYMENT_STATUS_TONE[p.status]} className="px-3 py-1 text-sm">{PAYMENT_METHOD_LABEL[p.method]} · {PAYMENT_STATUS_LABEL[p.status]}</Badge>
+              {p.depositAmount !== null && <p className="w-full text-sm">DP {formatRupiah(p.depositAmount)} · {p.depositPaidAt ? "Diterima" : "Belum dikonfirmasi"} · Sisa setelah DP {formatRupiah(p.status === "PAID" ? 0 : p.amount - p.depositAmount)}</p>}
               {o.cancelReason && <p className="w-full text-sm text-red-700">Alasan batal: {o.cancelReason}</p>}
             </div>
             <div className="p-5">
@@ -61,6 +62,7 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
                 fulfillment={o.fulfillmentMethod}
                 paymentMethod={p.method}
                 paymentStatus={p.status}
+                depositReceived={p.depositPaidAt !== null}
                 transitions={transitions}
                 archived={!!o.archivedAt}
               />
@@ -113,7 +115,7 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
                       ocrSenderName: pr.ocrSenderName, ocrNote: pr.ocrNote, ocrText: pr.ocrText, reviewStatus: pr.reviewStatus, rejectionReason: pr.rejectionReason,
                       reviewedBy: pr.reviewedBy?.name ?? null, reviewedAt: pr.reviewedAt?.toISOString() ?? null,
                     }}
-                    expected={p.amount}
+                    expected={pr.expectedAmount ?? p.amount}
                     canReview={pr.reviewStatus === "PENDING" && p.status === "WAITING_VERIFICATION" && o.status !== "CANCELLED"}
                   />
                 ))}

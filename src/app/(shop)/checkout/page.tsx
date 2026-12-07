@@ -9,6 +9,7 @@ import { useQuote } from "@/components/shop/use-quote";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Field, Input, Textarea } from "@/components/ui/input";
 import { Alert, EmptyState, ErrorState, Skeleton } from "@/components/ui/misc";
+import { validDeposit } from "@/lib/installments";
 import { checkoutSchema, fieldErrors } from "@/lib/validation";
 import { cn, formatRupiah, formatDateOnly } from "@/lib/utils";
 
@@ -82,6 +83,8 @@ export default function CheckoutPage() {
     scheduledDate: "",
     scheduledTime: "",
     notes: "",
+    depositAmount: "",
+    paymentPlan: "FULL" as "FULL" | "DEPOSIT",
     paymentMethod: "" as "" | "CASH" | "TRANSFER",
     bankAccountId: "",
   });
@@ -118,6 +121,8 @@ export default function CheckoutPage() {
   const units = quote?.units ?? 0;
   const deliveryFee = form.fulfillmentMethod === "DELIVERY" ? opt?.deliveryFee ?? 0 : 0;
   const total = (quote?.subtotal ?? 0) + deliveryFee;
+  const payingDeposit = form.paymentMethod === "TRANSFER" && form.paymentPlan === "DEPOSIT";
+  const deposit = Number(form.depositAmount);
   const selectedDay = useMemo(() => opt?.days.find((d) => d.date === form.scheduledDate), [opt, form.scheduledDate]);
 
   function dayState(d: Day) {
@@ -130,9 +135,10 @@ export default function CheckoutPage() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setServerError(null);
-    const payload = { ...form, items: cart.lines, bankAccountId: form.paymentMethod === "TRANSFER" ? form.bankAccountId : null };
+    const payload = { ...form, paymentPlan: payingDeposit ? "DEPOSIT" : "FULL", depositAmount: payingDeposit ? deposit : null, items: cart.lines, bankAccountId: form.paymentMethod === "TRANSFER" ? form.bankAccountId : null };
     const parsed = checkoutSchema.safeParse(payload);
     const errs = parsed.success ? {} : fieldErrors(parsed.error);
+    if (payingDeposit && !validDeposit(deposit, total)) errs.depositAmount = "Isi nominal DP minimal Rp1 dan lebih kecil dari total pesanan.";
     if (!form.fulfillmentMethod) errs.fulfillmentMethod = "Pilih metode penerimaan";
     if (!form.paymentMethod) errs.paymentMethod = "Pilih metode pembayaran";
     if (!form.scheduledDate) errs.scheduledDate = "Pilih tanggal";
@@ -290,6 +296,17 @@ export default function CheckoutPage() {
               <OptionCard active={form.paymentMethod === "CASH"} disabled={!o.cashEnabled} onClick={() => set("paymentMethod", "CASH")} icon={<Banknote className="h-5 w-5" />} title="Cash" desc="Bayar saat mengambil / menerima pesanan" />
               <OptionCard active={form.paymentMethod === "TRANSFER"} disabled={!o.transferEnabled} onClick={() => set("paymentMethod", "TRANSFER")} icon={<Landmark className="h-5 w-5" />} title="Transfer Bank" desc={o.transferEnabled ? `Transfer & unggah bukti dalam ${o.paymentDeadlineHours} jam` : "Sedang tidak tersedia"} />
             </div>
+            {form.paymentMethod === "TRANSFER" && (
+              <fieldset className="mt-4 space-y-2">
+                <legend className="font-semibold">Jumlah pembayaran</legend>
+                <label className="block"><input type="radio" name="paymentPlan" checked={form.paymentPlan === "FULL"} onChange={() => set("paymentPlan", "FULL")} /> Lunas · {formatRupiah(total)}</label>
+                <label className="block"><input type="radio" name="paymentPlan" checked={form.paymentPlan === "DEPOSIT"} onChange={() => set("paymentPlan", "DEPOSIT")} /> DP (isi nominal sendiri)</label>
+                {payingDeposit && <Field label="Nominal DP (Rp)" htmlFor="depositAmount" required error={errors.depositAmount}>
+                  <Input id="depositAmount" type="number" inputMode="numeric" min={1} max={total - 1} step={1} value={form.depositAmount} onChange={(e) => set("depositAmount", e.target.value)} aria-invalid={!!errors.depositAmount} />
+                  {validDeposit(deposit, total) && <span className="text-sm text-muted">Sisa pelunasan melalui transfer: {formatRupiah(total - deposit)}</span>}
+                </Field>}
+              </fieldset>
+            )}
             {errors.paymentMethod && <p className="mt-2 text-xs text-red-600">{errors.paymentMethod}</p>}
             {form.paymentMethod === "TRANSFER" && (
               <div className="mt-4 space-y-2" data-error={!!errors.bankAccountId}>

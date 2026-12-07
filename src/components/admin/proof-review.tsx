@@ -33,12 +33,20 @@ export function ProofReview({ proof, expected, canReview, compact }: { proof: Pr
   const [zoom, setZoom] = useState(false);
   const [dialog, setDialog] = useState<"approve" | "reject" | null>(null);
 
+  const [scanAttempt, setScanAttempt] = useState(0);
+  const [stalled, setStalled] = useState(false);
+
   // OCR berjalan di background — segarkan otomatis sampai selesai
   useEffect(() => {
+    setStalled(false);
     if (proof.ocrStatus !== "PENDING") return;
     const t = setInterval(() => router.refresh(), 4000);
-    return () => clearInterval(t);
-  }, [proof.ocrStatus, router]);
+    const timeout = setTimeout(() => {
+      clearInterval(t);
+      setStalled(true);
+    }, 60000);
+    return () => { clearInterval(t); clearTimeout(timeout); };
+  }, [proof.id, proof.ocrStatus, scanAttempt, router]);
 
   const diff = proof.ocrAmount != null ? proof.ocrAmount - expected : null;
   const ocrTone = proof.ocrStatus === "MATCH" ? "green" : proof.ocrStatus === "PENDING" ? "blue" : "amber";
@@ -62,14 +70,14 @@ export function ProofReview({ proof, expected, canReview, compact }: { proof: Pr
       </button>
       <div className="min-w-0 space-y-3 text-sm">
         <div className="flex flex-wrap items-center gap-2">
-          <Badge tone={ocrTone}>{proof.ocrStatus === "PENDING" && <Loader2 className="h-3 w-3 animate-spin" />}OCR: {OCR_STATUS_LABEL[proof.ocrStatus]}</Badge>
+          <Badge tone={ocrTone}>{proof.ocrStatus === "PENDING" && <Loader2 className="h-3 w-3 animate-spin" />}OCR: {stalled ? "Terlambat merespons" : OCR_STATUS_LABEL[proof.ocrStatus]}</Badge>
           {proof.reviewStatus === "APPROVED" && <Badge tone="green">Disetujui</Badge>}
           {proof.reviewStatus === "REJECTED" && <Badge tone="red">Ditolak</Badge>}
           {proof.reviewStatus === "PENDING" && <Badge tone="blue">Menunggu keputusan admin</Badge>}
           <span className="text-xs text-muted">Diunggah {formatDateTime(proof.createdAt)}</span>
         </div>
         <dl className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-xl bg-cream-100 p-3 sm:grid-cols-4">
-          <div><dt className="text-xs text-muted">Total pesanan</dt><dd className="font-bold">{formatRupiah(expected)}</dd></div>
+          <div><dt className="text-xs text-muted">Nominal tagihan</dt><dd className="font-bold">{formatRupiah(expected)}</dd></div>
           <div>
             <dt className="text-xs text-muted">Nominal terbaca</dt>
             <dd className={cn("font-bold", diff === 0 ? "text-emerald-700" : diff != null ? "text-amber-700" : "text-muted")}>{proof.ocrAmount != null ? formatRupiah(proof.ocrAmount) : "—"}</dd>
@@ -92,8 +100,8 @@ export function ProofReview({ proof, expected, canReview, compact }: { proof: Pr
           <div className="flex flex-wrap gap-2 pt-1">
             <Button variant="success" onClick={() => setDialog("approve")}><Check className="h-4 w-4" /> Terima Pembayaran</Button>
             <Button variant="danger" onClick={() => setDialog("reject")}><X className="h-4 w-4" /> Tolak Pembayaran</Button>
-            {proof.ocrStatus !== "PENDING" && (
-              <Button variant="ghost" size="sm" loading={pending && !dialog} onClick={() => exec(() => rerunOcrAction(proof.id), "OCR dijalankan ulang")}><ScanText className="h-4 w-4" /> Baca ulang</Button>
+            {(proof.ocrStatus !== "PENDING" || stalled) && (
+              <Button variant="ghost" size="sm" loading={pending && !dialog} onClick={() => exec(async () => { const result = await rerunOcrAction(proof.id); if (result.ok) setScanAttempt(n => n + 1); return result; }, "OCR dijalankan ulang")}><ScanText className="h-4 w-4" /> Baca ulang</Button>
             )}
           </div>
         )}
@@ -108,11 +116,11 @@ export function ProofReview({ proof, expected, canReview, compact }: { proof: Pr
         open={dialog === "approve"}
         onClose={() => setDialog(null)}
         title="Terima pembayaran?"
-        description={`Pastikan dana ${formatRupiah(expected)} sudah benar-benar masuk ke rekening (cek mutasi). Status pembayaran akan menjadi Lunas.`}
+        description={`Pastikan dana ${formatRupiah(expected)} sudah benar-benar masuk ke rekening (cek mutasi).`}
         tone="success"
         confirmText="Ya, terima"
         loading={pending}
-        onConfirm={() => exec(() => approveProofAction(proof.id), "Pembayaran diterima — Lunas")}
+        onConfirm={() => exec(() => approveProofAction(proof.id), "Pembayaran diterima")}
       />
       <ConfirmDialog
         open={dialog === "reject"}
